@@ -9,7 +9,7 @@ from src.utils.utils import get_feature_columns, TARGET_COLUMN
 
 @dataclass
 class DataValidationConfig:
-    valid_data_dir: str = os.path.join("artifacts", "valid_data")
+    valid_data_dir: str = os.path.join("/tmp/artifacts" if os.environ.get("VERCEL") else "artifacts", "valid_data")
 
 class DataValidation:
     def __init__(self, raw_data_file_path: str):

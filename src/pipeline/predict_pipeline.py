@@ -10,7 +10,7 @@ import datetime
 
 MODEL_PATH = os.path.join("artifacts", "model.pkl")
 PREPROCESSOR_PATH = os.path.join("artifacts", "preprocessor.pkl")
-PREDICTIONS_DIR = "prediction_artifacts"
+PREDICTIONS_DIR = "/tmp/prediction_artifacts" if os.environ.get("VERCEL") else "prediction_artifacts"
 
 @dataclass
 class PredictionFileDetail:

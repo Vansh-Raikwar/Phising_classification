@@ -13,9 +13,9 @@ logs/
 *.log
 
 # Project specific artifacts
-artifacts/
+# artifacts/ (allow pushing models for Vercel)
 prediction_artifacts/
-*.pkl
+# *.pkl (allow pushing models for Vercel)
 *.csv
 Dataset Phising Website.csv
 lgb_model.pkl

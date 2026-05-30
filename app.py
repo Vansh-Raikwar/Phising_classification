@@ -122,7 +122,8 @@ def api_predict_single():
 
 @app.route("/api/predict/download/<filename>", methods=["GET"])
 def download_predict(filename):
-    return send_from_directory("prediction_artifacts", filename, as_attachment=True)
+    directory = "/tmp/prediction_artifacts" if os.environ.get("VERCEL") else "prediction_artifacts"
+    return send_from_directory(directory, filename, as_attachment=True)
 
 @app.route("/api/health", methods=["GET"])
 def api_health():
@@ -133,7 +134,8 @@ def api_health():
     except Exception:
         mongo_status = "disconnected"
 
-    model_status = "loaded" if os.path.exists(os.path.join("artifacts", "model.pkl")) else "missing"
+    model_dir = "/tmp/artifacts" if os.environ.get("VERCEL") else "artifacts"
+    model_status = "loaded" if os.path.exists(os.path.join(model_dir, "model.pkl")) else "missing"
     return jsonify({"mongo": mongo_status, "model": model_status})
 
 @app.route("/api/metrics/latest", methods=["GET"])

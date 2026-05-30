@@ -11,7 +11,7 @@ from src.data_access.phishing_data import save_model_metrics
 
 @dataclass
 class ModelTrainerConfig:
-    trained_model_path = os.path.join("artifacts", "model.pkl")
+    trained_model_path = os.path.join("/tmp/artifacts" if os.environ.get("VERCEL") else "artifacts", "model.pkl")
 
 class ModelTrainer:
     def __init__(self):

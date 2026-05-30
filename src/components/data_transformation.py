@@ -11,8 +11,8 @@ from src.utils.utils import get_feature_columns, TARGET_COLUMN, save_object
 
 @dataclass
 class DataTransformationConfig:
-    preprocessor_path: str = os.path.join("artifacts", "preprocessor.pkl")
-    transformed_dir: str = os.path.join("artifacts", "transformed")
+    preprocessor_path: str = os.path.join("/tmp/artifacts" if os.environ.get("VERCEL") else "artifacts", "preprocessor.pkl")
+    transformed_dir: str = os.path.join("/tmp/artifacts" if os.environ.get("VERCEL") else "artifacts", "transformed")
 
 class DataTransformation:
     def __init__(self, valid_data_dir: str):

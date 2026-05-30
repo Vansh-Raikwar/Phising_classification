@@ -7,7 +7,7 @@ from src.data_access.phishing_data import get_training_data
 
 @dataclass
 class DataIngestionConfig:
-    raw_data_dir: str = os.path.join("artifacts", "raw_data")
+    raw_data_dir: str = os.path.join("/tmp/artifacts" if os.environ.get("VERCEL") else "artifacts", "raw_data")
 
 class DataIngestion:
     def __init__(self):
