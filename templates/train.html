@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Train — PhishGuard AI</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <style>
+    .train-layout { max-width: 920px; margin: 0 auto; padding: 48px; display: flex; flex-direction: column; gap: 28px; }
+    .stage-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .stage-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px 16px; text-align: center; }
+    .stage-status { font-family: 'JetBrains Mono', monospace; font-size: 10px; padding: 3px 10px; border-radius: 20px; display: inline-block; }
+    .status-idle    { background: rgba(75,85,99,0.15); color: var(--text-muted); }
+    .status-running { background: rgba(59,130,246,0.12); color: var(--accent-blue); }
+    .status-done    { background: rgba(16,185,129,0.12); color: var(--accent-green); }
+    .metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .metric-box { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; text-align: center; }
+    .metric-box-val { font-size: 28px; font-weight: 900; }
+  </style>
+</head>
+<body>
+<canvas id="bgCanvas"></canvas>
+<nav class="navbar">
+  <a href="/" class="nav-logo">
+    <div class="nav-logo-icon"><svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg></div>
+    <span class="nav-logo-text">PhishGuard</span>
+    <span class="nav-badge">AI v2.0</span>
+  </a>
+  <div class="nav-links">
+    <a href="/" class="nav-link">Home</a>
+    <a href="/predict" class="nav-link">Predict</a>
+    <a href="/train" class="nav-link">Train</a>
+    <a href="/upload-data" class="nav-link">Data</a>
+    <a href="/dashboard" class="nav-link">Dashboard</a>
+  </div>
+</nav>
+
+<div class="page-wrapper">
+  <div class="train-layout">
+    <div class="animate-up">
+      <h1 class="section-title">Train Model</h1>
+      <p style="color:var(--text-secondary)">Triggers the full ML pipeline: Data Ingestion → Validation → SMOTE → LightGBM.</p>
+    </div>
+
+    <!-- Stage indicators -->
+    <div class="stage-grid animate-up-1">
+      <div class="stage-card" id="stage-ingestion"><div style="font-weight:600">Ingestion</div><span class="stage-status status-idle" id="badge-ingestion">idle</span></div>
+      <div class="stage-card" id="stage-validation"><div style="font-weight:600">Validation</div><span class="stage-status status-idle" id="badge-validation">idle</span></div>
+      <div class="stage-card" id="stage-transformation"><div style="font-weight:600">SMOTE</div><span class="stage-status status-idle" id="badge-transformation">idle</span></div>
+      <div class="stage-card" id="stage-training"><div style="font-weight:600">LightGBM</div><span class="stage-status status-idle" id="badge-training">idle</span></div>
+    </div>
+
+    <div class="glass-card animate-up-2" style="padding:24px;display:flex;gap:16px;">
+      <button class="btn-primary btn-purple" id="trainBtn" onclick="startTraining()">Start Training</button>
+      <span id="pipelineStatus" class="badge badge-blue" style="display:none">Running…</span>
+    </div>
+
+    <!-- Terminal Log -->
+    <div class="terminal animate-up-3" id="terminal">
+      <div class="terminal-header">
+        <div class="term-dot term-red"></div><div class="term-dot term-yellow"></div><div class="term-dot term-green"></div>
+        <span class="term-title">phishguard-training-pipeline</span>
+      </div>
+      <span class="log-line log-dim"># Click "Start Training" to begin...</span>
+    </div>
+
+    <!-- Metrics -->
+    <div id="metricsSection" style="display:none" class="animate-up">
+      <div class="metrics-grid">
+        <div class="metric-box"><div class="metric-box-val" id="m-accuracy" style="color:var(--accent-blue)">—</div><div style="font-size:11px;color:var(--text-muted)">ACCURACY</div></div>
+        <div class="metric-box"><div class="metric-box-val" id="m-f1" style="color:var(--accent-green)">—</div><div style="font-size:11px;color:var(--text-muted)">F1 SCORE</div></div>
+        <div class="metric-box"><div class="metric-box-val" id="m-precision" style="color:var(--accent-purple)">—</div><div style="font-size:11px;color:var(--text-muted)">PRECISION</div></div>
+        <div class="metric-box"><div class="metric-box-val" id="m-recall" style="color:var(--accent-orange)">—</div><div style="font-size:11px;color:var(--text-muted)">RECALL</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/static/js/main.js"></script>
+<script>
+  let eventSource = null;
+  function log(msg, cls = '') {
+    const term = document.getElementById('terminal');
+    const line = document.createElement('span');
+    line.className = 'log-line ' + cls;
+    line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+    term.appendChild(line);
+    term.scrollTop = term.scrollHeight;
+  }
+
+  function setStage(stage, status) {
+    const badge = document.getElementById(`badge-${stage}`);
+    if (badge) {
+      badge.className = `stage-status status-${status}`;
+      badge.textContent = status;
+    }
+  }
+
+  function startTraining() {
+    if (eventSource) eventSource.close();
+    document.getElementById('trainBtn').disabled = true;
+    document.getElementById('pipelineStatus').style.display = 'inline-block';
+    document.getElementById('metricsSection').style.display = 'none';
+
+    ['ingestion', 'validation', 'transformation', 'training'].forEach(s => setStage(s, 'idle'));
+    log('Starting training pipeline...', 'log-running');
+
+    eventSource = new EventSource('/api/train/stream');
+    eventSource.onmessage = (e) => {
+      try {
+        const data = JSON.parse(e.data);
+        if (data.status === 'running') {
+          setStage(data.stage, 'running');
+          log(data.msg, 'log-running');
+        } else if (data.status === 'done') {
+          setStage(data.stage, 'done');
+          log(data.msg, 'log-success');
+          if (data.metrics) {
+            document.getElementById('m-accuracy').textContent = (data.metrics.accuracy*100).toFixed(1)+'%';
+            document.getElementById('m-f1').textContent = (data.metrics.f1_score*100).toFixed(1)+'%';
+            document.getElementById('m-precision').textContent = (data.metrics.precision*100).toFixed(1)+'%';
+            document.getElementById('m-recall').textContent = (data.metrics.recall*100).toFixed(1)+'%';
+            document.getElementById('metricsSection').style.display = 'block';
+          }
+        } else if (data.status === 'complete') {
+          log(data.msg, 'log-success');
+          document.getElementById('pipelineStatus').style.display = 'none';
+          showToast('Training completed!', 'success');
+          eventSource.close();
+        } else if (data.status === 'error') {
+          log(data.msg, 'log-error');
+          document.getElementById('pipelineStatus').style.display = 'none';
+          showToast('Training failed.', 'error');
+          eventSource.close();
+        }
+      } catch (err) { log(e.data); }
+      document.getElementById('trainBtn').disabled = false;
+    };
+  }
+</script>
+</body>
+</html>

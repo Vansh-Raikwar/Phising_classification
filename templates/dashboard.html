@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — PhishGuard AI</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <style>
+    .dash-layout { max-width: 1100px; margin: 0 auto; padding: 48px; display: flex; flex-direction: column; gap: 28px; }
+    .metrics-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .metric-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; }
+    .metric-label { font-size: 11px; color: var(--text-muted); font-weight: 600; margin-bottom: 8px; }
+    .metric-value { font-size: 32px; font-weight: 900; }
+    .history-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: 24px; margin-top: 24px; }
+  </style>
+</head>
+<body>
+<canvas id="bgCanvas"></canvas>
+<nav class="navbar">
+  <a href="/" class="nav-logo">
+    <div class="nav-logo-icon"><svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg></div>
+    <span class="nav-logo-text">PhishGuard</span>
+  </a>
+  <div class="nav-links">
+    <a href="/" class="nav-link">Home</a>
+    <a href="/predict" class="nav-link">Predict</a>
+    <a href="/train" class="nav-link">Train</a>
+    <a href="/upload-data" class="nav-link">Data</a>
+    <a href="/dashboard" class="nav-link">Dashboard</a>
+  </div>
+</nav>
+
+<div class="page-wrapper">
+  <div class="dash-layout">
+    <div class="animate-up" style="display:flex; justify-content:space-between;">
+      <h1 class="section-title">Dashboard</h1>
+      <button class="btn-outline" onclick="loadMetrics()">↻ Refresh</button>
+    </div>
+
+    <!-- Model Metrics -->
+    <div class="metrics-row animate-up-1">
+      <div class="metric-card"><div class="metric-label">ACCURACY</div><div class="metric-value" id="m-accuracy" style="color:var(--accent-blue)">—</div></div>
+      <div class="metric-card"><div class="metric-label">F1 SCORE</div><div class="metric-value" id="m-f1" style="color:var(--accent-green)">—</div></div>
+      <div class="metric-card"><div class="metric-label">PRECISION</div><div class="metric-value" id="m-precision" style="color:var(--accent-purple)">—</div></div>
+      <div class="metric-card"><div class="metric-label">RECALL</div><div class="metric-value" id="m-recall" style="color:var(--accent-orange)">—</div></div>
+    </div>
+
+    <!-- DB Stats -->
+    <div class="history-card animate-up-2">
+      <h3>Database Stats</h3>
+      <div style="margin-top:16px">
+        Total Records: <strong id="db-total">—</strong><br>
+        Phishing: <strong id="db-phish" style="color:var(--accent-red)">—</strong><br>
+        Legitimate: <strong id="db-legit" style="color:var(--accent-green)">—</strong>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/static/js/main.js"></script>
+<script>
+  async function loadMetrics() {
+    try {
+      const resp = await fetch('/api/metrics/latest');
+      const data = await resp.json();
+      if (data.status === 'success' && data.data) {
+        document.getElementById('m-accuracy').textContent = (data.data.accuracy*100).toFixed(1)+'%';
+        document.getElementById('m-f1').textContent = (data.data.f1_score*100).toFixed(1)+'%';
+        document.getElementById('m-precision').textContent = (data.data.precision*100).toFixed(1)+'%';
+        document.getElementById('m-recall').textContent = (data.data.recall*100).toFixed(1)+'%';
+      }
+    } catch(e) {}
+    
+    try {
+      const resp2 = await fetch('/api/data/stats');
+      const data2 = await resp2.json();
+      if (data2.status === 'success') {
+        document.getElementById('db-total').textContent = data2.data.total_records;
+        document.getElementById('db-phish').textContent = data2.data.phishing_count;
+        document.getElementById('db-legit').textContent = data2.data.legitimate_count;
+      }
+    } catch(e) {}
+  }
+  loadMetrics();
+</script>
+</body>
+</html>

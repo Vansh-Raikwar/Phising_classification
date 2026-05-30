@@ -1,0 +1,30 @@
+# Environments
+.env
+.venv/
+venv/
+ENV/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Logs
+logs/
+*.log
+
+# Project specific artifacts
+artifacts/
+prediction_artifacts/
+*.pkl
+*.csv
+Dataset Phising Website.csv
+lgb_model.pkl
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Editor
+.vscode/
+.idea/

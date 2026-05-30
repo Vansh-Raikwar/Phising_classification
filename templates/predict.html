@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Predict — PhishGuard AI</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <style>
+    .predict-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; max-width: 1100px; margin: 0 auto; padding: 48px; }
+    .left-col, .right-col { display: flex; flex-direction: column; gap: 20px; }
+    .result-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-xl); padding: 32px; display: none; }
+    .result-card.visible { display: block; animation: slideUp 0.5s ease-out; }
+    .result-numbers { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 20px 0; }
+    .result-num { border-radius: var(--radius-lg); padding: 20px; text-align: center; }
+    .result-num.phishing  { background: rgba(239,68,68,0.08);  border: 1px solid rgba(239,68,68,0.2); }
+    .result-num.legit     { background: rgba(16,185,129,0.08); border: 1px solid rgba(16,185,129,0.2); }
+    .result-num-val  { font-size: 40px; font-weight: 900; letter-spacing: -2px; }
+    .phishing  .result-num-val { color: var(--accent-red); }
+    .legit     .result-num-val { color: var(--accent-green); }
+    .result-num-label { font-size: 12px; color: var(--text-secondary); margin-top: 4px; font-weight: 500; }
+    .loading-overlay { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 40px; text-align: center; }
+    .spinner { width: 40px; height: 40px; border: 3px solid rgba(59,130,246,0.15); border-top-color: var(--accent-blue); border-radius: 50%; animation: spin 0.8s linear infinite; }
+    @keyframes spin { 100% { transform: rotate(360deg); } }
+    
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group label { font-size: 11px; font-weight: 600; color: var(--text-secondary); }
+    .form-group select { background: rgba(0,0,0,0.2); border: 1px solid var(--border); color: white; padding: 8px; border-radius: var(--radius-sm); font-family: inherit; font-size: 13px; }
+    .form-group select:focus { outline: none; border-color: var(--accent-blue); }
+  </style>
+</head>
+<body>
+<canvas id="bgCanvas"></canvas>
+<nav class="navbar">
+  <a href="/" class="nav-logo">
+    <div class="nav-logo-icon"><svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg></div>
+    <span class="nav-logo-text">PhishGuard</span>
+    <span class="nav-badge">AI v2.0</span>
+  </a>
+  <div class="nav-links">
+    <a href="/" class="nav-link">Home</a>
+    <a href="/predict" class="nav-link">Predict</a>
+    <a href="/train" class="nav-link">Train</a>
+    <a href="/upload-data" class="nav-link">Data</a>
+    <a href="/dashboard" class="nav-link">Dashboard</a>
+  </div>
+  <div class="nav-right">
+    <div class="status-pill"><div class="status-dot"></div>System Online</div>
+  </div>
+</nav>
+
+<div class="page-wrapper">
+  <!-- Page Header (moved outside grid for alignment) -->
+  <div style="max-width: 1100px; margin: 0 auto; padding: 48px 48px 0 48px;" class="animate-up">
+    <div class="breadcrumb"><a href="/">Home</a><span class="breadcrumb-sep">›</span><span>Predict</span></div>
+    <div><div class="section-eyebrow">Inference</div><h1 class="section-title">Run Prediction</h1></div>
+  </div>
+
+  <div class="predict-layout" style="padding-top: 24px;">
+    <!-- Left: Input -->
+    <div class="left-col animate-up">
+      <div style="display:flex;gap:12px;margin-bottom:8px;">
+        <button class="btn-primary" id="tabBatch" onclick="switchTab('batch')" style="flex:1">Batch Prediction</button>
+        <button class="btn-outline" id="tabSingle" onclick="switchTab('single')" style="flex:1">Single Record</button>
+      </div>
+
+      <!-- Batch UI -->
+      <div class="glass-card" id="batchUI" style="padding:28px">
+        <div class="dropzone" id="dropzone">
+          <span class="dropzone-icon">📂</span>
+          <div class="dropzone-title">Drop CSV file here</div>
+          <input type="file" id="fileInput" accept=".csv">
+        </div>
+        <div id="fileChips" style="margin-top:14px"></div>
+        <button class="btn-primary" id="submitBtn" disabled onclick="runBatchPrediction()" style="width:100%;margin-top:16px">Run Prediction</button>
+      </div>
+
+      <!-- Single UI -->
+      <div class="glass-card" id="singleUI" style="padding:28px; display:none;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;max-height:400px;overflow-y:auto;padding-right:8px;" id="singleForm">
+          <!-- Injected via JS -->
+        </div>
+        <button class="btn-primary btn-purple" onclick="runSinglePrediction()" style="width:100%;margin-top:24px">Predict Record</button>
+      </div>
+    </div>
+
+    <!-- Right: Results -->
+    <div class="right-col animate-up-1">
+      <div class="glass-card" id="loadingCard" style="display:none;padding:0">
+        <div class="loading-overlay">
+          <div class="spinner"></div><div style="font-weight:600">Running prediction...</div>
+        </div>
+      </div>
+
+      <div class="result-card" id="resultCard">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
+          <div><div class="section-title" style="font-size:22px">Prediction Complete</div></div>
+        </div>
+        
+        <!-- Batch Results -->
+        <div id="batchResultDetails" style="display:none">
+          <div class="result-numbers">
+            <div class="result-num phishing"><div class="result-num-val" id="phishingCount">—</div><div class="result-num-label">Phishing URLs</div></div>
+            <div class="result-num legit"><div class="result-num-val" id="legitCount">—</div><div class="result-num-label">Legitimate URLs</div></div>
+          </div>
+          <div style="font-size:13px;color:var(--text-secondary);margin-bottom:18px">
+            Total: <strong id="totalCount" style="color:var(--text-primary)">—</strong> records analyzed
+          </div>
+          <button class="btn-primary btn-green" id="downloadBtn" onclick="downloadResult()" style="width:100%">Download CSV</button>
+        </div>
+
+        <!-- Single Results -->
+        <div id="singleResultDetails" style="display:none">
+          <div id="singleLabel" style="font-size:32px;font-weight:800;text-align:center;padding:32px 0;border-radius:12px;margin:20px 0;"></div>
+        </div>
+      </div>
+      
+      <div class="glass-card" id="emptyCard" style="padding:48px;text-align:center">
+        <div style="font-size:52px;margin-bottom:16px">🔍</div>
+        <div style="font-weight:700">No results yet</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/static/js/main.js"></script>
+<script>
+  // Features list
+  const features = [
+    "having_IP_Address", "URL_Length", "Shortining_Service", "having_At_Symbol", "double_slash_redirecting", "Prefix_Suffix", 
+    "having_Sub_Domain", "SSLfinal_State", "Domain_registeration_length", "Favicon", "port", "HTTPS_token", "Request_URL", 
+    "URL_of_Anchor", "Links_in_tags", "SFH", "Submitting_to_email", "Abnormal_URL", "Redirect", "on_mouseover", "RightClick", 
+    "popUpWidnow", "Iframe", "age_of_domain", "DNSRecord", "web_traffic", "Page_Rank", "Google_Index", "Links_pointing_to_page", "Statistical_report"
+  ];
+
+  // Render single form
+  const formHtml = features.map(f => `
+    <div class="form-group">
+      <label>${f}</label>
+      <select id="feat_${f}">
+        <option value="-1">Phishing (-1)</option>
+        <option value="0" selected>Suspicious (0)</option>
+        <option value="1">Legitimate (1)</option>
+      </select>
+    </div>
+  `).join('');
+  document.getElementById('singleForm').innerHTML = formHtml;
+
+  // Tab switching
+  function switchTab(tab) {
+    document.getElementById('tabBatch').className = tab === 'batch' ? 'btn-primary' : 'btn-outline';
+    document.getElementById('tabSingle').className = tab === 'single' ? 'btn-primary' : 'btn-outline';
+    document.getElementById('batchUI').style.display = tab === 'batch' ? 'block' : 'none';
+    document.getElementById('singleUI').style.display = tab === 'single' ? 'block' : 'none';
+    
+    // Reset right side
+    document.getElementById('resultCard').classList.remove('visible');
+    document.getElementById('emptyCard').style.display = 'block';
+  }
+
+  let currentDownloadFile = null;
+  setupDropzone('dropzone', 'fileInput', 'fileChips', 'submitBtn');
+
+  function showLoading() {
+    document.getElementById('loadingCard').style.display = 'block';
+    document.getElementById('emptyCard').style.display = 'none';
+    document.getElementById('resultCard').classList.remove('visible');
+  }
+
+  async function runBatchPrediction() {
+    const input = document.getElementById('fileInput');
+    if (!input.files.length) return showToast('Please select a CSV.', 'error');
+    
+    const formData = new FormData();
+    formData.append('file', input.files[0]);
+    document.getElementById('submitBtn').disabled = true;
+    showLoading();
+
+    try {
+      const resp = await fetch('/api/predict', { method: 'POST', body: formData });
+      const data = await resp.json();
+      document.getElementById('loadingCard').style.display = 'none';
+
+      if (!resp.ok || data.error) throw new Error(data.error || 'Prediction failed.');
+
+      document.getElementById('phishingCount').textContent = data.phishing_count;
+      document.getElementById('legitCount').textContent = data.legitimate_count;
+      document.getElementById('totalCount').textContent = data.total_records;
+      currentDownloadFile = data.download_file;
+
+      document.getElementById('batchResultDetails').style.display = 'block';
+      document.getElementById('singleResultDetails').style.display = 'none';
+      document.getElementById('resultCard').classList.add('visible');
+      showToast('Classification complete.', 'success');
+    } catch (err) {
+      document.getElementById('loadingCard').style.display = 'none';
+      document.getElementById('emptyCard').style.display = 'block';
+      showToast('Error: ' + err.message, 'error');
+    }
+    document.getElementById('submitBtn').disabled = false;
+  }
+
+  async function runSinglePrediction() {
+    showLoading();
+    const featureDict = {};
+    features.forEach(f => {
+      featureDict[f] = parseInt(document.getElementById(`feat_${f}`).value);
+    });
+
+    try {
+      const resp = await fetch('/api/predict/single', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(featureDict)
+      });
+      const data = await resp.json();
+      document.getElementById('loadingCard').style.display = 'none';
+
+      if (!resp.ok || data.error) throw new Error(data.error || 'Prediction failed.');
+
+      const isPhish = data.data.prediction === 0; // 0 internally represents -1 (phishing)
+      const labelDiv = document.getElementById('singleLabel');
+      labelDiv.textContent = data.data.label;
+      labelDiv.style.backgroundColor = isPhish ? 'rgba(239,68,68,0.1)' : 'rgba(16,185,129,0.1)';
+      labelDiv.style.color = isPhish ? 'var(--accent-red)' : 'var(--accent-green)';
+      labelDiv.style.border = `1px solid ${isPhish ? 'rgba(239,68,68,0.3)' : 'rgba(16,185,129,0.3)'}`;
+
+      document.getElementById('batchResultDetails').style.display = 'none';
+      document.getElementById('singleResultDetails').style.display = 'block';
+      document.getElementById('resultCard').classList.add('visible');
+      showToast('Prediction complete.', 'success');
+    } catch (err) {
+      document.getElementById('loadingCard').style.display = 'none';
+      document.getElementById('emptyCard').style.display = 'block';
+      showToast('Error: ' + err.message, 'error');
+    }
+  }
+
+  function downloadResult() {
+    if (currentDownloadFile) window.location.href = `/api/predict/download/${currentDownloadFile}`;
+  }
+</script>
+</body>
+</html>

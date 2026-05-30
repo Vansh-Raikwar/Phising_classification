@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Data — PhishGuard AI</title>
+  <link rel="stylesheet" href="/static/css/style.css">
+  <style>
+    .upload-layout { max-width: 800px; margin: 0 auto; padding: 48px; display: flex; flex-direction: column; gap: 24px; }
+    .summary-grid  { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .summary-box { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; text-align: center; }
+    .summary-box-val { font-size: 28px; font-weight: 900; }
+  </style>
+</head>
+<body>
+<canvas id="bgCanvas"></canvas>
+<nav class="navbar">
+  <a href="/" class="nav-logo">
+    <div class="nav-logo-icon"><svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z"/></svg></div>
+    <span class="nav-logo-text">PhishGuard</span>
+  </a>
+  <div class="nav-links">
+    <a href="/" class="nav-link">Home</a>
+    <a href="/predict" class="nav-link">Predict</a>
+    <a href="/train" class="nav-link">Train</a>
+    <a href="/upload-data" class="nav-link">Data</a>
+    <a href="/dashboard" class="nav-link">Dashboard</a>
+  </div>
+</nav>
+
+<div class="page-wrapper">
+  <div class="upload-layout">
+    <div class="animate-up">
+      <h1 class="section-title">Upload Dataset</h1>
+      <p style="color:var(--text-secondary)">Upload the phishing dataset to MongoDB. The training pipeline uses this data.</p>
+    </div>
+
+    <!-- Upload card -->
+    <div class="glass-card animate-up-1" style="padding:28px">
+      <div class="dropzone" id="dropzone">
+        <span class="dropzone-icon">🗄️</span>
+        <div class="dropzone-title">Drop CSV dataset here</div>
+        <input type="file" id="fileInput" accept=".csv">
+      </div>
+      <div id="fileChips" style="margin-top:14px"></div>
+      <div style="margin-top:18px;display:flex;gap:12px">
+        <button class="btn-primary btn-green" id="submitBtn" disabled onclick="uploadData()" style="flex:1">Upload to MongoDB</button>
+        <button class="btn-outline" onclick="clearDb()" style="color:var(--accent-red)">🗑 Clear DB</button>
+      </div>
+    </div>
+
+    <!-- Upload result -->
+    <div class="summary-grid animate-up-2" id="summarySection" style="display:none">
+      <div class="summary-box"><div class="summary-box-val" id="insertedCount" style="color:var(--accent-green)">—</div><div style="font-size:11px;color:var(--text-muted)">Rows Inserted</div></div>
+      <div class="summary-box"><div class="summary-box-val" id="totalInDb" style="color:var(--accent-blue)">—</div><div style="font-size:11px;color:var(--text-muted)">Total in Collection</div></div>
+    </div>
+  </div>
+</div>
+
+<script src="/static/js/main.js"></script>
+<script>
+  setupDropzone('dropzone', 'fileInput', 'fileChips', 'submitBtn');
+
+  async function uploadData() {
+    const input = document.getElementById('fileInput');
+    if (!input.files.length) { showToast('Please select a CSV file.', 'error'); return; }
+
+    const formData = new FormData();
+    formData.append('file', input.files[0]);
+    document.getElementById('submitBtn').disabled = true;
+
+    try {
+      const resp = await fetch('/api/upload-data', { method: 'POST', body: formData });
+      const data = await resp.json();
+
+      if (!resp.ok || data.error) {
+        showToast(data.error || 'Upload failed.', 'error');
+      } else {
+        document.getElementById('insertedCount').textContent = data.inserted_count.toLocaleString();
+        document.getElementById('totalInDb').textContent = data.total_in_collection.toLocaleString();
+        document.getElementById('summarySection').style.display = 'grid';
+        showToast('Data uploaded successfully', 'success');
+      }
+    } catch (err) {
+      showToast('Network error: ' + err.message, 'error');
+    }
+    document.getElementById('submitBtn').disabled = false;
+  }
+
+  async function clearDb() {
+    if (!confirm('Delete ALL training data from MongoDB?')) return;
+    try {
+      const resp = await fetch('/api/upload-data/clear', { method: 'DELETE' });
+      const data = await resp.json();
+      showToast(`Deleted ${data.deleted_count} records.`, 'info');
+    } catch (e) { showToast('Failed to clear: ' + e.message, 'error'); }
+  }
+</script>
+</body>
+</html>
