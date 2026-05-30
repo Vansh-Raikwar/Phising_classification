@@ -1,7 +1,7 @@
 import os
 import sys
 from dataclasses import dataclass
-from lightgbm import LGBMClassifier
+from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score, confusion_matrix
 
 from src.logger import logging
@@ -19,14 +19,12 @@ class ModelTrainer:
 
     def initiate_model_trainer(self, x_train, y_train, x_test, y_test, preprocessor_path):
         try:
-            logging.info("Training LightGBM model")
-            # Set verbose parameter to avoid the printing issue that users dislike
-            model = LGBMClassifier(
-                n_estimators=100,
+            logging.info("Training HistGradientBoostingClassifier model")
+            # HistGradientBoostingClassifier is heavily inspired by LightGBM
+            model = HistGradientBoostingClassifier(
+                max_iter=100,
                 learning_rate=0.1,
-                random_state=42,
-                verbose=-1,
-                n_jobs=-1
+                random_state=42
             )
             model.fit(x_train, y_train)
 
@@ -44,7 +42,7 @@ class ModelTrainer:
                 "precision": prec,
                 "recall": rec,
                 "confusion_matrix": cm,
-                "model": "LightGBM"
+                "model": "HistGradientBoosting"
             }
             logging.info(f"Metrics: {metrics}")
 

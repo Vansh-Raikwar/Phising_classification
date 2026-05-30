@@ -47,7 +47,7 @@ class TrainingPipeline:
             x_train, y_train, x_test, y_test, preprocessor_path = data_transformation.initiate_data_transformation()
             yield f"data: {json.dumps({'stage': 'transformation', 'status': 'done', 'msg': 'Class imbalance resolved. Scaler saved.'})}\n\n"
 
-            yield f"data: {json.dumps({'stage': 'training', 'status': 'running', 'msg': 'Training LightGBM classifier...'})}\n\n"
+            yield f"data: {json.dumps({'stage': 'training', 'status': 'running', 'msg': 'Training HistGradientBoosting classifier...'})}\n\n"
             model_trainer = ModelTrainer()
             metrics = model_trainer.initiate_model_trainer(x_train, y_train, x_test, y_test, preprocessor_path)
             yield f"data: {json.dumps({'stage': 'training', 'status': 'done', 'msg': 'Model converged and evaluated.', 'metrics': metrics})}\n\n"
